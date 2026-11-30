@@ -16,8 +16,9 @@
         .solved-banner { border-radius: 8px; padding: 15px; margin-bottom: 10px; color: white; }
         .solved-title { font-weight: bold; margin-bottom: 5px; }
         .controls { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-        button { padding: 12px 24px; border: none; border-radius: 25px; font-size: 1em; font-weight: bold; cursor: pointer; }
+        button { padding: 12px 20px; border: none; border-radius: 25px; font-size: 1em; font-weight: bold; cursor: pointer; }
         .btn-outline { background-color: #f2f2f7; color: #333; }
+        .btn-beginner { background-color: #15803d; color: #fff; }
         .btn-solid { background-color: #000; color: #fff; }
         .btn-advanced { background-color: #6b21a8; color: #fff; }
         .btn-solid:disabled { background-color: #e5e5ea; color: #999; cursor: not-allowed; }
@@ -25,8 +26,9 @@
 
         /* Mode Toggle */
         .mode-bar { display: inline-flex; background: #f2f2f7; border-radius: 20px; padding: 4px; margin-bottom: 15px; gap: 4px; }
-        .mode-btn { padding: 6px 16px; border-radius: 16px; font-size: 0.9em; background: transparent; color: #555; }
-        .mode-btn.active { background: #000; color: #fff; }
+        .mode-btn { padding: 6px 14px; border-radius: 16px; font-size: 0.9em; background: transparent; color: #555; }
+        .mode-btn.active.beg { background: #15803d; color: #fff; }
+        .mode-btn.active.std { background: #000; color: #fff; }
         .mode-btn.active.adv { background: #6b21a8; color: #fff; }
 
         /* Modal / Help Screen CSS */
@@ -52,8 +54,10 @@
             <ul>
                 <li>Select four numbers and tap <strong>Submit</strong> to check if your guess is correct.</li>
                 <li>You have 4 mistakes available. Repeated guesses will not count against you.</li>
-                <li>Beware: In some cases a number may be part of more than one sequence, but there is only one correct solution.</li>
+                <li>If you get 3 out of 4 numbers from the same sequence, you will see a <strong>"One away..."</strong> hint.</li>
+                <li>If you run out of mistakes, the solution will be automatically revealed.</li>
                 <li>Tap any sequence name on a ribbon to view it on the OEIS website.</li>
+                <li>Switch between <strong>Beginner</strong>, <strong>Standard</strong>, and <strong>Advanced</strong> puzzles at any time.</li>
             </ul>
             <button class="btn-solid" id="btn-close-help" style="margin-top: 15px; width: 100%;">Got it!</button>
         </div>
@@ -67,7 +71,8 @@
     <p>Find groups of four number sequences.</p>
 
     <div class="mode-bar">
-        <button id="mode-standard" class="mode-btn active">Standard</button>
+        <button id="mode-beginner" class="mode-btn">Beginner</button>
+        <button id="mode-standard" class="mode-btn active std">Standard</button>
         <button id="mode-advanced" class="mode-btn">Advanced</button>
     </div>
 
@@ -83,11 +88,13 @@
         <button class="btn-solid" id="btn-submit" disabled>Submit</button>
     </div>
     <div id="next-container" class="controls" style="display: none;">
+        <button class="btn-beginner" id="btn-next-beginner">Next Beginner</button>
         <button class="btn-solid" id="btn-next-standard">Next Standard</button>
         <button class="btn-advanced" id="btn-next-advanced">Next Advanced</button>
     </div>
 
-    <!-- Load both puzzle files -->
+    <!-- Load all three puzzle files -->
+    <script src="begpuzzles.js"></script>
     <script src="puzzles.js"></script>
     <script src="advpuzzles.js"></script>
 
@@ -115,19 +122,27 @@
         const themeColors = ["#ffd500", "#34c759", "#007aff", "#af52de"];
 
         function updateModeUI() {
-            const stdBtn = document.getElementById('mode-standard');
-            const advBtn = document.getElementById('mode-advanced');
-            stdBtn.className = 'mode-btn' + (currentMode === 'standard' ? ' active' : '');
-            advBtn.className = 'mode-btn' + (currentMode === 'advanced' ? ' active adv' : '');
+            document.getElementById('mode-beginner').className = 'mode-btn' + (currentMode === 'beginner' ? ' active beg' : '');
+            document.getElementById('mode-standard').className = 'mode-btn' + (currentMode === 'standard' ? ' active std' : '');
+            document.getElementById('mode-advanced').className = 'mode-btn' + (currentMode === 'advanced' ? ' active adv' : '');
         }
 
         function startNewGame(mode = currentMode) {
-            const dataset = (mode === 'advanced')
-                ? (typeof advPuzzleData !== 'undefined' ? advPuzzleData : null)
-                : (typeof myPuzzleData !== 'undefined' ? myPuzzleData : null);
+            let dataset = null;
+            let missingFile = "";
+
+            if (mode === 'beginner') {
+                dataset = (typeof begPuzzleData !== 'undefined') ? begPuzzleData : null;
+                missingFile = 'begpuzzles.js (begPuzzleData)';
+            } else if (mode === 'advanced') {
+                dataset = (typeof advPuzzleData !== 'undefined') ? advPuzzleData : null;
+                missingFile = 'advpuzzles.js (advPuzzleData)';
+            } else {
+                dataset = (typeof myPuzzleData !== 'undefined') ? myPuzzleData : null;
+                missingFile = 'puzzles.js (myPuzzleData)';
+            }
 
             if (!dataset || dataset.length === 0) {
-                const missingFile = (mode === 'advanced') ? 'advpuzzles.js (advPuzzleData)' : 'puzzles.js (myPuzzleData)';
                 document.getElementById('message').innerText = `ERROR: Could not load ${missingFile}!`;
                 document.getElementById('message').style.color = "red";
                 return;
@@ -186,7 +201,7 @@
             return div;
         }
 
-function submitGuess() {
+        function submitGuess() {
             if (selectedItems.length !== 4) return;
 
             const guessKey = selectedItems
@@ -210,7 +225,7 @@ function submitGuess() {
                 const category = currentPuzzle.categories.find(c => c.id === firstId);
                 solvedCategories.push(category);
                 boardItems = boardItems.filter(item => !selectedItems.includes(item));
-                selectedItems = []; // Clear selection on correct guess
+                selectedItems = [];
             } else {
                 const counts = {};
                 selectedItems.forEach(item => {
@@ -227,7 +242,7 @@ function submitGuess() {
                         }
                     });
                     boardItems = [];
-                    selectedItems = []; // Clear selection on game over
+                    selectedItems = [];
                 } else if (isOneAway) {
                     statusMessage = "One away...";
                 }
@@ -282,11 +297,13 @@ function submitGuess() {
             document.getElementById('btn-submit').disabled = selectedItems.length !== 4;
         }
 
+        document.getElementById('mode-beginner').onclick = () => startNewGame('beginner');
         document.getElementById('mode-standard').onclick = () => startNewGame('standard');
         document.getElementById('mode-advanced').onclick = () => startNewGame('advanced');
         document.getElementById('btn-deselect').onclick = () => { selectedItems = []; statusMessage = ""; render(); };
         document.getElementById('btn-shuffle').onclick = () => { shuffleArray(boardItems); statusMessage = ""; render(); };
         document.getElementById('btn-submit').onclick = submitGuess;
+        document.getElementById('btn-next-beginner').onclick = () => startNewGame('beginner');
         document.getElementById('btn-next-standard').onclick = () => startNewGame('standard');
         document.getElementById('btn-next-advanced').onclick = () => startNewGame('advanced');
     </script>
