@@ -186,7 +186,7 @@
             return div;
         }
 
-        function submitGuess() {
+function submitGuess() {
             if (selectedItems.length !== 4) return;
 
             const guessKey = selectedItems
@@ -210,6 +210,7 @@
                 const category = currentPuzzle.categories.find(c => c.id === firstId);
                 solvedCategories.push(category);
                 boardItems = boardItems.filter(item => !selectedItems.includes(item));
+                selectedItems = []; // Clear selection on correct guess
             } else {
                 const counts = {};
                 selectedItems.forEach(item => {
@@ -226,11 +227,11 @@
                         }
                     });
                     boardItems = [];
+                    selectedItems = []; // Clear selection on game over
                 } else if (isOneAway) {
                     statusMessage = "One away...";
                 }
             }
-            selectedItems = [];
             render();
         }
 
